@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>生日快乐</title>
+
+<style>
+html,body{
+  margin:0;
+  padding:0;
+  height:100%;
+  overflow:hidden;
+  font-family:"Microsoft YaHei",sans-serif;
+}
+
+body{
+  background:linear-gradient(-45deg,#0f2027,#203a43,#2c5364,#1c1c3c);
+  background-size:400% 400%;
+  animation:bgMove 15s ease infinite;
+  color:#fff;
+}
+@keyframes bgMove{
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+
+canvas{
+  position:fixed;
+  top:0;left:0;
+}
+
+#text{
+  position:fixed;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  text-align:center;
+  white-space:pre-line;
+  font-size:18px;
+  line-height:1.9;
+  pointer-events:none;
+}
+.name{
+  font-size:22px;
+  font-weight:bold;
+  text-shadow:0 0 15px rgba(255,120,150,0.9);
+}
+@media (max-width:600px){
+  #text{font-size:15px;}
+}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div id="text"></div>
+
+<!-- 🎵 音乐播放器 -->
+<audio id="bgm" loop preload="auto"></audio>
+
+<script>
+/* ================= 🎵 音乐 ================= */
+const musicList=[
+  "https://music.163.com/song/media/outer/url?id=1337065812.mp3",
+  "https://music.163.com/song/media/outer/url?id=409650631.mp3",
+  "https://music.163.com/song/media/outer/url?id=1374061026.mp3"
+];
+const audio=document.getElementById("bgm");
+audio.src=musicList[Math.floor(Math.random()*musicList.length)];
+
+/* 手机端：首次交互播放 */
+function unlockMusic(){
+  audio.play();
+  document.removeEventListener("touchstart",unlockMusic);
+  document.removeEventListener("click",unlockMusic);
+}
+document.addEventListener("touchstart",unlockMusic);
+document.addEventListener("click",unlockMusic);
+
+/* ================= 🎨 画布 ================= */
+const canvas=document.getElementById("c");
+const ctx=canvas.getContext("2d");
+let w,h;
+function resize(){
+  w=canvas.width=window.innerWidth;
+  h=canvas.height=window.innerHeight;
+}
+resize();
+window.addEventListener("resize",resize);
+
+/* ✨ 星星 */
+let stars=[];
+for(let i=0;i<200;i++){
+  stars.push({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.5,a:Math.random()});
+}
+
+/* 🌹 粒子 */
+let particles=[];
+function Particle(x,y){
+  this.x=x; this.y=y;
+  this.vx=(Math.random()-0.5)*3;
+  this.vy=(Math.random()-0.5)*3;
+  this.life=1;
+}
+Particle.prototype.draw=function(){
+  ctx.save();
+  ctx.translate(this.x,this.y);
+  ctx.globalAlpha=this.life;
+  ctx.beginPath();
+  ctx.moveTo(0,-8);
+  ctx.bezierCurveTo(-6,-14,-18,0,0,14);
+  ctx.bezierCurveTo(18,0,6,-14,0,-8);
+  ctx.fillStyle="rgba(255,90,120,1)";
+  ctx.shadowBlur=15;
+  ctx.shadowColor="rgba(255,80,120,0.8)";
+  ctx.fill();
+  ctx.restore();
+  this.x+=this.vx;
+  this.y+=this.vy;
+  this.life-=0.02;
+};
+
+/* 🎆 烟花 */
+let fireworks=[];
+function Firework(x,y){
+  this.x=x; this.y=y;
+  this.r=0;
+  this.color=`hsl(${Math.random()*360},100%,70%)`;
+}
+Firework.prototype.draw=function(){
+  this.r+=1.2;
+  ctx.beginPath();
+  ctx.arc(this.x,this.y,this.r,0,Math.PI*2);
+  ctx.strokeStyle=this.color.replace(")",`,${1-this.r/100})`);
+  ctx.stroke();
+};
+
+/* 💥 爆炸 */
+function boom(x,y){
+  for(let i=0;i<25;i++) particles.push(new Particle(x,y));
+  fireworks.push(new Firework(x,y));
+}
+
+/* 打开页面自动爆炸 */
+setTimeout(()=>boom(w/2,h/2),600);
+
+/* 长按连续爱心 */
+let pressTimer=null;
+canvas.addEventListener("touchstart",e=>{
+  const t=e.touches[0];
+  pressTimer=setInterval(()=>boom(t.clientX,t.clientY),200);
+});
+canvas.addEventListener("touchend",()=>clearInterval(pressTimer));
+
+canvas.addEventListener("click",e=>boom(e.clientX,e.clientY));
+
+/* 🎥 动画 */
+function draw(){
+  requestAnimationFrame(draw);
+  ctx.clearRect(0,0,w,h);
+
+  stars.forEach(s=>{
+    ctx.fillStyle=`rgba(255,255,255,${s.a})`;
+    ctx.beginPath();
+    ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  fireworks.forEach((f,i)=>{
+    f.draw();
+    if(f.r>100) fireworks.splice(i,1);
+  });
+
+  particles.forEach((p,i)=>{
+    p.draw();
+    if(p.life<=0) particles.splice(i,1);
+  });
+}
+draw();
+
+/* ⌨️ 打字机文字 */
+const textBox=document.getElementById("text");
+const baseText=`<span class="name">杨小琪 ❤</span>
+
+你已经来到这个世界：
+{{time}}
+
+愿你被爱包围
+愿你平安喜乐
+愿你心有所向，万事无忧。
+愿你生活明朗，光芒万丈。
+
+生日快乐 🎂
+（点名字有惊喜）`;
+
+let index=0;
+function update(){
+  const birth=new Date("1997/11/14").getTime();
+  const now=Date.now();
+  const t=Math.floor((now-birth)/1000);
+  const d=Math.floor(t/86400);
+  const h1=Math.floor(t%86400/3600);
+  const m=Math.floor(t%3600/60);
+  const s=t%60;
+
+  const text=baseText.replace("{{time}}",
+    `${d} 天 ${h1} 小时 ${m} 分 ${s} 秒`);
+
+  index=0;
+  const timer=setInterval(()=>{
+    textBox.innerHTML=text.slice(0,index++);
+    if(index>text.length) clearInterval(timer);
+  },40);
+}
+update();
+setInterval(update,1000);
+
+/* 点名字特效 */
+document.addEventListener("click",e=>{
+  if(e.target.classList.contains("name")){
+    boom(w/2,h/2);
+  }
+});
+</script>
+
+</body>
+</html>
